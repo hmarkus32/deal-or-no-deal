@@ -12,23 +12,38 @@ function seeded(seed) {
 }
 const neutral = () => 0.5;
 
-test('a fresh board defaults to exactly Family $100 and settings are independent', () => {
-  const expected = [.01,.25,.50,1,2,3,5,7,10,12,15,18,20,25,30,35,40,45,50,55,60,65,70,75,85,100];
-  assert.deepEqual(G.FAMILY, expected);
-  assert.equal(G.FAMILY[12], 20, '$20 tops the low column');
+test("a fresh board defaults to exactly Momber's Version and settings are independent", () => {
+  const expected = [.01,10,50,100,200,300,400,475,525,550,575,600,625,650,700,750,800,825,850,875,900,925,950,975,990,1000];
+  assert.deepEqual(G.THOUSAND, expected);
+  assert.equal(G.THOUSAND[0], .01);
+  assert.equal(G.THOUSAND[25], 1000);
+  assert.equal(G.THOUSAND[12], 625, '$625 tops the low column');
+  const sum = G.THOUSAND.reduce((total, n) => total + n, 0);
+  assert.equal(Number(sum.toFixed(2)), 15600.01);
+  assert.equal(Number((sum / 26).toFixed(2)), 600);
+  assert.ok(G.THOUSAND.every((n, i) => i === 0 || n > G.THOUSAND[i - 1]));
+  assert.ok(G.THOUSAND.filter(n => n >= 400).length >= 18, 'most cases sit in the mid-to-high hundreds');
+  assert.ok(G.THOUSAND.filter(n => n <= 50).length <= 4, 'only a handful of low danger cases');
+  assert.ok(G.THOUSAND.slice(1).every(n => Number.isInteger(n)), 'only $0.01 uses cents');
   const settings = G.defaultSettings();
   assert.deepEqual(settings, {title:'Deal or No Deal', amounts:expected, muted:false});
   settings.amounts.reverse();
   assert.deepEqual(G.defaultSettings().amounts, expected);
 });
 
+test('Family $100 remains the previous default board, with $20 topping the low column', () => {
+  const expected = [.01,.25,.50,1,2,3,5,7,10,12,15,18,20,25,30,35,40,45,50,55,60,65,70,75,85,100];
+  assert.deepEqual(G.FAMILY, expected);
+  assert.equal(G.FAMILY[12], 20, '$20 tops the low column');
+});
+
 test('Fisher–Yates assigns each prize once to cases 1–26, using injected or system randomness', () => {
-  const cases = G.shuffle(G.FAMILY, seeded(12));
-  assert.deepEqual(cases, G.shuffle(G.FAMILY, seeded(12)));
-  assert.notDeepEqual(cases, G.FAMILY);
+  const cases = G.shuffle(G.THOUSAND, seeded(12));
+  assert.deepEqual(cases, G.shuffle(G.THOUSAND, seeded(12)));
+  assert.notDeepEqual(cases, G.THOUSAND);
   for (const rng of [undefined,undefined,undefined,seeded(42), () => 0, () => .999999]) {
     const game = G.newGame(G.defaultSettings(), rng);
-    assert.deepEqual([...game.cases].sort((a,b) => a-b), G.FAMILY);
+    assert.deepEqual([...game.cases].sort((a,b) => a-b), G.THOUSAND);
     assert.deepEqual(G.remainingNumbers(game), Array.from({length:26}, (_, i) => i + 1));
   }
 });
@@ -36,7 +51,7 @@ test('Fisher–Yates assigns each prize once to cases 1–26, using injected or 
 test('amounts accept both exact presets and sort currency inputs without mutating them', () => {
   const classic = [.01,1,5,10,25,50,75,100,200,300,400,500,750,1000,5000,10000,25000,50000,75000,100000,200000,300000,400000,500000,750000,1000000];
   assert.deepEqual(G.CLASSIC, classic);
-  for (const preset of [G.FAMILY, classic]) {
+  for (const preset of [G.THOUSAND, G.FAMILY, classic]) {
     const fields = [...preset].reverse().map(G.formatMoney);
     const original = [...fields];
     assert.deepEqual(G.validateAmounts(fields), {amounts:preset});
@@ -44,17 +59,17 @@ test('amounts accept both exact presets and sort currency inputs without mutatin
   }
 });
 
-test('built-in presets are six named, valid, sorted boards with Family $100 first as the default', () => {
-  assert.deepEqual(G.PRESETS.map(p => p.name), ['Family $100', 'Family $100 (Classic)', 'Big Spender $100',
+test("built-in presets are seven named, valid, sorted boards with Momber's Version first as the default", () => {
+  assert.deepEqual(G.PRESETS.map(p => p.name), ["Momber's Version", 'Family $100', 'Family $100 (Classic)', 'Big Spender $100',
     'Kids $20', 'High Roller $500', 'Classic TV']);
-  assert.equal(G.PRESETS[0].amounts, G.FAMILY);
+  assert.equal(G.PRESETS[0].amounts, G.THOUSAND);
   assert.deepEqual(G.defaultSettings().amounts, G.PRESETS[0].amounts);
   assert.deepEqual(G.FAMILY_CLASSIC, [.01,.05,.10,.25,.50,.75,1,2,3,4,5,6,8,10,12,15,20,25,30,40,50,60,70,75,80,100]);
   assert.deepEqual(G.BIG_SPENDER, [.01,1,5,10,15,20,25,30,35,40,45,50,55,60,65,70,72,75,78,80,85,88,90,94,97,100]);
   assert.deepEqual(G.KIDS, [.01,.05,.10,.25,.50,.75,1,1.5,2,2.5,3,4,5,6,7,8,9,10,11,12,13,14,15,16,18,20]);
   assert.deepEqual(G.HIGH_ROLLER, [.01,1,5,10,20,25,50,75,100,125,150,175,200,225,250,275,300,325,350,375,400,425,450,475,490,500]);
-  assert.equal(G.PRESETS[5].amounts, G.CLASSIC);
-  const tops = {'Family $100':100, 'Family $100 (Classic)':100, 'Big Spender $100':100, 'Kids $20':20, 'High Roller $500':500, 'Classic TV':1000000};
+  assert.equal(G.PRESETS[6].amounts, G.CLASSIC);
+  const tops = {"Momber's Version":1000, 'Family $100':100, 'Family $100 (Classic)':100, 'Big Spender $100':100, 'Kids $20':20, 'High Roller $500':500, 'Classic TV':1000000};
   for (const {name, amounts} of G.PRESETS) {
     assert.ok(Object.isFrozen(amounts), name);
     assert.deepEqual(G.validateAmounts([...amounts].reverse().map(G.formatMoney)), {amounts:[...amounts]}, name);
@@ -98,7 +113,7 @@ test('offers match clamped EV × round factor × jitter over 900 random remainin
   for (let round = 1; round <= 9; round++) {
     if (round > 1) assert.ok(G.FACTORS[round-1] >= G.FACTORS[round-2]);
     for (let i = 0; i < 100; i++) {
-      const board = G.shuffle(i % 2 ? G.FAMILY : G.CLASSIC, rng).slice(0, 2 + Math.floor(rng() * 25));
+      const board = G.shuffle(i % 2 ? G.THOUSAND : G.CLASSIC, rng).slice(0, 2 + Math.floor(rng() * 25));
       const ev = board.reduce((sum, n) => sum+n, 0) / board.length;
       for (const r of [0,.5,.999999,rng()]) {
         const offer = G.bankerOffer(board, round, () => r);
@@ -133,6 +148,31 @@ test('Family $100 offers rise round over round on average and never exceed the t
   assert.equal(G.bankerOffer([0.01, 100], 9, () => .99999), 57);
   assert.equal(G.bankerOffer([90, 100], 9, () => .99999), 100);
   assert.equal(G.bankerOffer([80, 100], 8, neutral), 92);
+});
+
+test("Momber's Version offers rise round over round on average and never exceed the top remaining case", () => {
+  const rng = seeded(1000);
+  const sums = Array(9).fill(0);
+  const games = 2000;
+  for (let g = 0; g < games; g++) {
+    const left = G.shuffle(G.THOUSAND, rng);
+    let pool = left.slice();
+    for (let round = 1; round <= 9; round++) {
+      pool = pool.slice(G.SCHEDULE[round-1]);
+      const offer = G.bankerOffer(pool, round, rng);
+      assert.ok(offer <= Math.max(...pool), `round ${round} offer ${offer} > max ${Math.max(...pool)}`);
+      assert.ok(offer >= Math.min(...pool));
+      sums[round-1] += offer / (pool.reduce((a, b) => a + b, 0) / pool.length);
+    }
+  }
+  const avgRatio = sums.map(s => s / games);
+  for (let i = 1; i < 9; i++) assert.ok(avgRatio[i] > avgRatio[i-1], `ratio fell at round ${i+1}: ${avgRatio}`);
+  assert.equal(G.bankerOffer([...G.THOUSAND], 1, neutral), 290);
+  assert.equal(G.bankerOffer([0.01, 1000], 9, () => .99999), 565);
+  assert.equal(G.bankerOffer([990, 1000], 9, () => .99999), 1000);
+  assert.equal(G.bankerOffer([800, 1000], 8, neutral), 920);
+  assert.equal(G.formatMoney(1000), '$1,000');
+  assert.equal(G.formatMoney(0.01), '$0.01');
 });
 
 function playUntilOffer(game) {
@@ -176,8 +216,8 @@ test('nine rounds open 24 distinct cases and keep or swap pays the correct final
     assert.equal(final.phase,'finalReveal');
     assert.equal(final.chosen,swap ? 26 : 1);
     assert.equal(final.result.other,swap ? 1 : 26);
-    assert.equal(final.result.otherAmount,swap ? .01 : 100);
-    assert.equal(final.result.winnings,swap ? 100 : .01);
+    assert.equal(final.result.otherAmount,swap ? .01 : 1000);
+    assert.equal(final.result.winnings,swap ? 1000 : .01);
     assert.equal(final.result.good,swap);
     assert.equal(G.showResult(final),final);
     const other = G.revealOtherCase(final);

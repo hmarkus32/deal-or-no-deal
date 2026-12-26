@@ -1,7 +1,10 @@
 'use strict';
 
 const DOND = (() => {
-  // Default board: the low column tops out at $20, so players have better odds of a bigger prize.
+  // Default board: $0.01 to $1,000, mean $600 (sum $15,600.01). A handful of low
+  // danger cases sit under a board that leans heavy on the mid-to-high hundreds.
+  const THOUSAND = Object.freeze([0.01, 10, 50, 100, 200, 300, 400, 475, 525, 550, 575, 600, 625, 650, 700, 750, 800, 825, 850, 875, 900, 925, 950, 975, 990, 1000]);
+  // Previous default: the low column tops out at $20, so players have better odds of a bigger prize.
   const FAMILY = Object.freeze([0.01, 0.25, 0.50, 1, 2, 3, 5, 7, 10, 12, 15, 18, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 85, 100]);
   // The original first-night default, kept as a built-in so it is one pick away.
   const FAMILY_CLASSIC = Object.freeze([0.01, 0.05, 0.10, 0.25, 0.50, 0.75, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 70, 75, 80, 100]);
@@ -11,6 +14,7 @@ const DOND = (() => {
   const CLASSIC = Object.freeze([0.01, 1, 5, 10, 25, 50, 75, 100, 200, 300, 400, 500, 750, 1000, 5000, 10000, 25000, 50000, 75000, 100000, 200000, 300000, 400000, 500000, 750000, 1000000]);
   // Built-in presets, in picker order. The first is the default and none can be deleted.
   const PRESETS = Object.freeze([
+    Object.freeze({name: "Momber's Version", amounts: THOUSAND}),
     Object.freeze({name: 'Family $100', amounts: FAMILY}),
     Object.freeze({name: 'Family $100 (Classic)', amounts: FAMILY_CLASSIC}),
     Object.freeze({name: 'Big Spender $100', amounts: BIG_SPENDER}),
@@ -23,7 +27,7 @@ const DOND = (() => {
   const FACTORS = Object.freeze([0.48, 0.56, 0.64, 0.72, 0.80, 0.88, 0.95, 1.02, 1.08]);
 
   function defaultSettings() {
-    return {title: TITLE, amounts: [...FAMILY], muted: false};
+    return {title: TITLE, amounts: [...THOUSAND], muted: false};
   }
 
   function validateAmounts(values) {
@@ -174,7 +178,7 @@ const DOND = (() => {
     return dealRevealed || game.phase === 'otherReveal' ? {...game, phase: 'result'} : game;
   }
 
-  return {TITLE, FAMILY, FAMILY_CLASSIC, BIG_SPENDER, KIDS, HIGH_ROLLER, CLASSIC, PRESETS, SCHEDULE, FACTORS, defaultSettings, validateAmounts, formatMoney,
+  return {TITLE, THOUSAND, FAMILY, FAMILY_CLASSIC, BIG_SPENDER, KIDS, HIGH_ROLLER, CLASSIC, PRESETS, SCHEDULE, FACTORS, defaultSettings, validateAmounts, formatMoney,
     shuffle, roundNice, bankerOffer, newGame, remainingNumbers, revealedCaseNumbers, opensLeft, selectCase, finishReveal,
     answerCall, hangUp, showOffer, decideOffer, finishSwap, openMyCase, revealOtherCase, showResult};
 })();
