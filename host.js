@@ -560,7 +560,7 @@
       presetOptions(0);
     });
   };
-  $('reset-defaults').onclick = () => confirmAction('Reset to defaults?', 'Restore the Family $1,000 board and the original game title?', 'Reset', () => {
+  $('reset-defaults').onclick = () => confirmAction('Reset to defaults?', "Restore the Momber's Version board and the original game title?", 'Reset', () => {
     $('title-input').value = G.TITLE;
     fillAmounts(G.THOUSAND);
     presetOptions(0);

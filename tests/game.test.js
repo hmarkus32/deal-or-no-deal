@@ -12,7 +12,7 @@ function seeded(seed) {
 }
 const neutral = () => 0.5;
 
-test('a fresh board defaults to exactly Family $1,000 and settings are independent', () => {
+test("a fresh board defaults to exactly Momber's Version and settings are independent", () => {
   const expected = [.01,10,50,100,200,300,400,475,525,550,575,600,625,650,700,750,800,825,850,875,900,925,950,975,990,1000];
   assert.deepEqual(G.THOUSAND, expected);
   assert.equal(G.THOUSAND[0], .01);
@@ -59,8 +59,8 @@ test('amounts accept both exact presets and sort currency inputs without mutatin
   }
 });
 
-test('built-in presets are seven named, valid, sorted boards with Family $1,000 first as the default', () => {
-  assert.deepEqual(G.PRESETS.map(p => p.name), ['Family $1,000', 'Family $100', 'Family $100 (Classic)', 'Big Spender $100',
+test("built-in presets are seven named, valid, sorted boards with Momber's Version first as the default", () => {
+  assert.deepEqual(G.PRESETS.map(p => p.name), ["Momber's Version", 'Family $100', 'Family $100 (Classic)', 'Big Spender $100',
     'Kids $20', 'High Roller $500', 'Classic TV']);
   assert.equal(G.PRESETS[0].amounts, G.THOUSAND);
   assert.deepEqual(G.defaultSettings().amounts, G.PRESETS[0].amounts);
@@ -69,7 +69,7 @@ test('built-in presets are seven named, valid, sorted boards with Family $1,000 
   assert.deepEqual(G.KIDS, [.01,.05,.10,.25,.50,.75,1,1.5,2,2.5,3,4,5,6,7,8,9,10,11,12,13,14,15,16,18,20]);
   assert.deepEqual(G.HIGH_ROLLER, [.01,1,5,10,20,25,50,75,100,125,150,175,200,225,250,275,300,325,350,375,400,425,450,475,490,500]);
   assert.equal(G.PRESETS[6].amounts, G.CLASSIC);
-  const tops = {'Family $1,000':1000, 'Family $100':100, 'Family $100 (Classic)':100, 'Big Spender $100':100, 'Kids $20':20, 'High Roller $500':500, 'Classic TV':1000000};
+  const tops = {"Momber's Version":1000, 'Family $100':100, 'Family $100 (Classic)':100, 'Big Spender $100':100, 'Kids $20':20, 'High Roller $500':500, 'Classic TV':1000000};
   for (const {name, amounts} of G.PRESETS) {
     assert.ok(Object.isFrozen(amounts), name);
     assert.deepEqual(G.validateAmounts([...amounts].reverse().map(G.formatMoney)), {amounts:[...amounts]}, name);
@@ -150,7 +150,7 @@ test('Family $100 offers rise round over round on average and never exceed the t
   assert.equal(G.bankerOffer([80, 100], 8, neutral), 92);
 });
 
-test('Family $1,000 offers rise round over round on average and never exceed the top remaining case', () => {
+test("Momber's Version offers rise round over round on average and never exceed the top remaining case", () => {
   const rng = seeded(1000);
   const sums = Array(9).fill(0);
   const games = 2000;
