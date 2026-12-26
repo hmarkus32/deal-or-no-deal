@@ -93,7 +93,8 @@ test('amounts reject wrong counts, blanks, duplicates, nonpositive, nonfinite an
 
 test('formatMoney uses cents, thousands separators, and no decimal suffix for whole dollars', () => {
   for (const [n, expected] of [[.01,'$0.01'],[.05,'$0.05'],[.1,'$0.10'],[.25,'$0.25'],[.75,'$0.75'],
-    [1,'$1'],[2.5,'$2.50'],[12.75,'$12.75'],[100,'$100'],[1000,'$1,000'],[1000000,'$1,000,000']]) {
+    [1,'$1'],[2.5,'$2.50'],[12.75,'$12.75'],[99.5,'$99.50'],[100,'$100'],[1000,'$1,000'],[1000000,'$1,000,000'],
+    [.016,'$0.016']]) {
     assert.equal(G.formatMoney(n), expected);
   }
 });
@@ -105,7 +106,7 @@ test('roundNice uses board-appropriate increments at every scale', () => {
   }
 });
 
-test('offers match clamped EV × round factor × jitter over 900 random remaining boards', () => {
+test('offers apply the round factor to the spread above min over 900 random remaining boards', () => {
   assert.equal(G.FACTORS.length, 9);
   assert.ok(G.FACTORS[0] >= .40 && G.FACTORS[0] <= .55);
   assert.ok(G.FACTORS[8] >= 1 && G.FACTORS[8] <= 1.15);
@@ -114,17 +115,26 @@ test('offers match clamped EV × round factor × jitter over 900 random remainin
     if (round > 1) assert.ok(G.FACTORS[round-1] >= G.FACTORS[round-2]);
     for (let i = 0; i < 100; i++) {
       const board = G.shuffle(i % 2 ? G.THOUSAND : G.CLASSIC, rng).slice(0, 2 + Math.floor(rng() * 25));
+      const min = Math.min(...board), max = Math.max(...board);
       const ev = board.reduce((sum, n) => sum+n, 0) / board.length;
       for (const r of [0,.5,.999999,rng()]) {
         const offer = G.bankerOffer(board, round, () => r);
-        const min = Math.min(...board), max = Math.max(...board);
-        assert.ok(offer >= min && offer <= max);
-        assert.equal(offer, Math.min(max, Math.max(min, G.roundNice(ev * G.FACTORS[round-1] * (.95 + r * .1)))));
+        const raw = min + (ev - min) * G.FACTORS[round-1] * (.95 + r * .1);
+        if (max > min) {
+          assert.ok(offer > min && offer < max, `offer ${offer} not inside (${min}, ${max})`);
+          const nice = G.roundNice(raw);
+          if (nice > min && nice < max) assert.equal(offer, nice);
+          else assert.ok(Math.abs(offer - raw) <= Math.max(0.01, (max - min) / 2),
+            `finer offer ${offer} drifted from raw ${raw} on (${min}, ${max})`);
+        } else {
+          assert.equal(offer, G.roundNice(raw));
+        }
       }
     }
   }
-  assert.equal(G.bankerOffer([75,80], 1, neutral), 75);
-  assert.equal(G.bankerOffer([99,100], 9, () => .99999), 100);
+  assert.equal(G.bankerOffer([75,80], 1, neutral), 76);
+  const tightDollar = G.bankerOffer([99,100], 9, () => .99999);
+  assert.ok(tightDollar > 99 && tightDollar < 100);
 });
 
 test('Family $100 offers rise round over round on average and never exceed the top remaining case', () => {
@@ -137,17 +147,19 @@ test('Family $100 offers rise round over round on average and never exceed the t
     for (let round = 1; round <= 9; round++) {
       pool = pool.slice(G.SCHEDULE[round-1]);
       const offer = G.bankerOffer(pool, round, rng);
-      assert.ok(offer <= Math.max(...pool), `round ${round} offer ${offer} > max ${Math.max(...pool)}`);
-      assert.ok(offer >= Math.min(...pool));
+      const min = Math.min(...pool), max = Math.max(...pool);
+      assert.ok(offer < max, `round ${round} offer ${offer} >= max ${max}`);
+      assert.ok(offer > min, `round ${round} offer ${offer} <= min ${min}`);
       sums[round-1] += offer / (pool.reduce((a, b) => a + b, 0) / pool.length);
     }
   }
   const avgRatio = sums.map(s => s / games);
   for (let i = 1; i < 9; i++) assert.ok(avgRatio[i] > avgRatio[i-1], `ratio fell at round ${i+1}: ${avgRatio}`);
-  // A late factor above 1 cannot push the offer past the top case.
+  // Wide spreads stay realistic; a late factor above 1 cannot reach the top case.
   assert.equal(G.bankerOffer([0.01, 100], 9, () => .99999), 57);
-  assert.equal(G.bankerOffer([90, 100], 9, () => .99999), 100);
-  assert.equal(G.bankerOffer([80, 100], 8, neutral), 92);
+  const lateTight = G.bankerOffer([90, 100], 9, () => .99999);
+  assert.ok(lateTight > 90 && lateTight < 100);
+  assert.equal(G.bankerOffer([80, 100], 8, neutral), 90);
 });
 
 test("Momber's Version offers rise round over round on average and never exceed the top remaining case", () => {
@@ -160,8 +172,9 @@ test("Momber's Version offers rise round over round on average and never exceed 
     for (let round = 1; round <= 9; round++) {
       pool = pool.slice(G.SCHEDULE[round-1]);
       const offer = G.bankerOffer(pool, round, rng);
-      assert.ok(offer <= Math.max(...pool), `round ${round} offer ${offer} > max ${Math.max(...pool)}`);
-      assert.ok(offer >= Math.min(...pool));
+      const min = Math.min(...pool), max = Math.max(...pool);
+      assert.ok(offer < max, `round ${round} offer ${offer} >= max ${max}`);
+      assert.ok(offer > min, `round ${round} offer ${offer} <= min ${min}`);
       sums[round-1] += offer / (pool.reduce((a, b) => a + b, 0) / pool.length);
     }
   }
@@ -169,10 +182,62 @@ test("Momber's Version offers rise round over round on average and never exceed 
   for (let i = 1; i < 9; i++) assert.ok(avgRatio[i] > avgRatio[i-1], `ratio fell at round ${i+1}: ${avgRatio}`);
   assert.equal(G.bankerOffer([...G.THOUSAND], 1, neutral), 290);
   assert.equal(G.bankerOffer([0.01, 1000], 9, () => .99999), 565);
-  assert.equal(G.bankerOffer([990, 1000], 9, () => .99999), 1000);
-  assert.equal(G.bankerOffer([800, 1000], 8, neutral), 920);
+  assert.equal(G.bankerOffer([990, 1000], 9, () => .99999), 995);
+  assert.equal(G.bankerOffer([800, 1000], 8, neutral), 900);
   assert.equal(G.formatMoney(1000), '$1,000');
   assert.equal(G.formatMoney(0.01), '$0.01');
+});
+
+function assertInside(offer, min, max, label) {
+  assert.ok(offer > min && offer < max, `${label}: offer ${offer} not strictly inside (${min}, ${max})`);
+}
+
+test('tight late spreads keep banker offers realistic and strictly inside the live range', () => {
+  for (const round of [1,2,3,4,5,6,7,8,9]) {
+    for (const r of [0, 0.5, 0.9999, 1]) {
+      const offer = G.bankerOffer([575, 650], round, () => r);
+      assertInside(offer, 575, 650, `[575, 650] round ${round} rng ${r}`);
+      assert.notEqual(offer, 650);
+      assert.ok(offer < 640, `[575, 650] round ${round} hugged max with ${offer}`);
+    }
+  }
+  for (const r of [0, 0.5, 0.9999, 1]) {
+    const offer = G.bankerOffer([575, 650], 9, () => r);
+    assert.ok(offer >= 605 && offer <= 625, `round 9 [575, 650] offer ${offer} should sit near the midpoint`);
+  }
+  assert.equal(G.bankerOffer([575, 650], 9, neutral), 615);
+
+  for (const pair of [[975, 1000], [990, 1000]]) {
+    for (const round of [1, 8, 9]) {
+      for (const r of [0, 0.5, 0.9999, 1]) {
+        const offer = G.bankerOffer(pair, round, () => r);
+        assertInside(offer, pair[0], pair[1], `${pair} round ${round} rng ${r}`);
+      }
+    }
+  }
+  assert.equal(G.bankerOffer([975, 1000], 9, () => .99999), 990);
+  assert.equal(G.bankerOffer([990, 1000], 9, () => .99999), 995);
+
+  for (const pair of [[0.01, 1000], [0.01, 1], [0.01, 0.02]]) {
+    for (const round of [1, 9]) {
+      for (const r of [0, 0.5, 0.9999, 1]) {
+        const offer = G.bankerOffer(pair, round, () => r);
+        assertInside(offer, pair[0], pair[1], `${pair} round ${round} rng ${r}`);
+      }
+    }
+  }
+  assert.equal(G.bankerOffer([0.01, 1000], 9, () => .99999), 565);
+  assert.equal(G.bankerOffer([0.01, 1], 9, () => .99999), 0.57);
+
+  for (let i = 0; i < G.THOUSAND.length; i++) {
+    for (let j = i + 1; j < G.THOUSAND.length; j++) {
+      const pair = [G.THOUSAND[i], G.THOUSAND[j]];
+      for (const r of [0, 0.5, 0.9999, 1]) {
+        const offer = G.bankerOffer(pair, 9, () => r);
+        assertInside(offer, pair[0], pair[1], `Momber pair ${pair} rng ${r}`);
+      }
+    }
+  }
 });
 
 function playUntilOffer(game) {

@@ -48,7 +48,8 @@ const DOND = (() => {
   }
 
   function formatMoney(n) {
-    const digits = n < 1 || !Number.isInteger(n) ? 2 : 0;
+    const wholeCents = Math.abs(n * 100 - Math.round(n * 100)) < 1e-8;
+    const digits = !wholeCents ? 3 : (n < 1 || !Number.isInteger(n) ? 2 : 0);
     return '$' + n.toLocaleString('en-US', {minimumFractionDigits: digits, maximumFractionDigits: digits});
   }
 
@@ -72,20 +73,52 @@ const DOND = (() => {
     return Number((Math.round(amount / step) * step).toFixed(2));
   }
 
+  function strictlyInside(offer, min, max) {
+    return offer > min && offer < max;
+  }
+
+  // Keep a rounded offer off min and max. Prefer roundNice; if that step is
+  // coarser than the live spread, fall back to a finer rounding of the raw offer.
+  function offerInsideSpread(raw, min, max) {
+    let offer = roundNice(raw);
+    if (strictlyInside(offer, min, max)) return offer;
+    for (const digits of [2, 3, 4, 6]) {
+      offer = Number(raw.toFixed(digits));
+      if (strictlyInside(offer, min, max)) return offer;
+    }
+    const inset = Math.min(0.01, (max - min) / 2);
+    if (raw >= max) {
+      offer = Number((max - inset).toFixed(6));
+      if (strictlyInside(offer, min, max)) return offer;
+    } else if (raw <= min) {
+      offer = Number((min + inset).toFixed(6));
+      if (strictlyInside(offer, min, max)) return offer;
+    }
+    return (min + max) / 2;
+  }
+
   /**
-   * Each offer is the expected value of every unopened case (including yours),
-   * multiplied by the round factor and a uniform jitter from 0.95 to 1.05.
-   * Factors run 0.48 → 1.08, so late offers can beat the average (a tempting banker).
-   * Round to a board-appropriate increment, then clamp to the live prize range,
-   * so the banker never offers more than the largest amount still in play.
+   * The contestant already holds a guaranteed floor of `min` (the worst remaining
+   * case). The round factor and jitter apply only to the at-risk spread above
+   * that floor:
+   *   raw = min + (mean − min) × factor(round) × jitter
+   * jitter is uniform in [0.95, 1.05]. Factors run 0.48 → 1.08, so late offers
+   * can beat the average of the spread (a tempting banker) without jumping to
+   * the top remaining case. When min is near $0, this matches mean × factor.
+   * Round to a board-appropriate increment. If two or more distinct amounts
+   * remain, keep the offer strictly between min and max so DEAL is never a
+   * risk-free lock; if roundNice is coarser than the spread, use a finer step.
    * rng supplies a uniform number in [0, 1); inject () => 0.5 for neutral jitter.
    */
   function bankerOffer(remaining, round, rng = random) {
+    const min = Math.min(...remaining);
+    const max = Math.max(...remaining);
     const total = remaining.reduce((sum, n) => sum + n, 0);
     const mean = Number.isFinite(total) ? total / remaining.length :
       remaining.reduce((sum, n) => sum + n / remaining.length, 0);
-    const raw = mean * FACTORS[round - 1] * (0.95 + rng() * 0.10);
-    return Math.min(Math.max(...remaining), Math.max(Math.min(...remaining), roundNice(raw)));
+    const raw = min + (mean - min) * FACTORS[round - 1] * (0.95 + rng() * 0.10);
+    if (!(max > min)) return roundNice(raw);
+    return offerInsideSpread(raw, min, max);
   }
 
   function newGame(settings, rng = random) {
