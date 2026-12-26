@@ -19,15 +19,23 @@
   }
   let settings = read(keys.settings, G.defaultSettings());
   if (!settings || G.validateAmounts(settings.amounts).error || typeof settings.title !== 'string') settings = G.defaultSettings();
-  // One-time upgrade: a browser that saved the old default board moves to the new default.
-  // Picking "Family $100 (Classic)" afterwards sticks, because the marker is only written once.
-  const upgradeKey = 'dond-default-board-v2';
-  if (!read(upgradeKey, false)) {
+  // One-time upgrades: a browser that saved a previous default board moves to the new default.
+  // Picking an older built-in afterwards sticks, because each marker is only written once.
+  const upgradeV2 = 'dond-default-board-v2';
+  if (!read(upgradeV2, false)) {
     if (settings.amounts.length === 26 && settings.amounts.every((n, i) => n === G.FAMILY_CLASSIC[i])) {
       settings = {...settings, amounts: [...G.FAMILY]};
       write(keys.settings, settings);
     }
-    write(upgradeKey, true);
+    write(upgradeV2, true);
+  }
+  const upgradeV3 = 'dond-default-board-v3';
+  if (!read(upgradeV3, false)) {
+    if (settings.amounts.length === 26 && settings.amounts.every((n, i) => n === G.FAMILY[i])) {
+      settings = {...settings, amounts: [...G.THOUSAND]};
+      write(keys.settings, settings);
+    }
+    write(upgradeV3, true);
   }
   let game = read(keys.state, null);
   if (!game) {
@@ -552,9 +560,9 @@
       presetOptions(0);
     });
   };
-  $('reset-defaults').onclick = () => confirmAction('Reset to defaults?', 'Restore the Family $100 board and the original game title?', 'Reset', () => {
+  $('reset-defaults').onclick = () => confirmAction('Reset to defaults?', 'Restore the Family $1,000 board and the original game title?', 'Reset', () => {
     $('title-input').value = G.TITLE;
-    fillAmounts(G.FAMILY);
+    fillAmounts(G.THOUSAND);
     presetOptions(0);
   });
   render();
